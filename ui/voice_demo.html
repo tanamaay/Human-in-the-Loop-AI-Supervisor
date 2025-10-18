@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Receptionist </title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .voice-circle {
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0 auto 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .voice-circle:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+        }
+
+        .voice-circle.listening {
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .mic-icon {
+            font-size: 80px;
+            color: white;
+        }
+
+        .status {
+            text-align: center;
+            font-size: 18px;
+            color: #333;
+            margin-bottom: 20px;
+            min-height: 30px;
+        }
+
+        .instructions {
+            background: #f5f7fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .instructions h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+
+        .instructions ul {
+            list-style-position: inside;
+            color: #666;
+            font-size: 14px;
+            line-height: 1.8;
+        }
+
+        .transcript {
+            background: #f9fafb;
+            border: 2px solid #e5e7eb;
+            border-radius: 10px;
+            padding: 20px;
+            min-height: 150px;
+            max-height: 300px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+        }
+
+        .transcript-item {
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .transcript-item:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+
+        .user-message {
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .ai-message {
+            color: #764ba2;
+            font-weight: 600;
+        }
+
+        .message-text {
+            color: #333;
+            margin-top: 5px;
+        }
+
+        .error {
+            background: #fee;
+            color: #c00;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+
+        .info {
+            background: #e0e7ff;
+            color: #4338ca;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+
+        button {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1> AI Receptionist </h1>
+        <p class="subtitle">Glamour Salon - Voice Assistant</p>
+
+        <div class="info">
+            <strong>Note:</strong> This uses browser's Speech Recognition API. Works best in Chrome/Edge.
+        </div>
+
+        <div class="voice-circle" id="voiceCircle" onclick="toggleListening()">
+            <div class="mic-icon">🎤</div>
+        </div>
+
+        <div class="status" id="status">Click the microphone to start</div>
+
+        <div class="instructions">
+            <h3>Try asking:</h3>
+            <ul>
+                <li>"What are your hours?"</li>
+                <li>"What services do you offer?"</li>
+                <li>"How much is a haircut?"</li>
+                <li>"Do you offer bridal packages?"</li>
+            </ul>
+        </div>
+
+        <div class="transcript" id="transcript">
+            <div style="text-align: center; color: #999;">
+                Your conversation will appear here...
+            </div>
+        </div>
+
+        <button onclick="clearTranscript()">Clear Conversation</button>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000/api';
+        let recognition = null;
+        let isListening = false;
+        let synthesis = window.speechSynthesis;
+
+        // Initialize Speech Recognition
+        if ('webkitSpeechRecognition' in window) {
+            recognition = new webkitSpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = false;
+            recognition.lang = 'en-US';
+
+            recognition.onstart = function() {
+                isListening = true;
+                document.getElementById('voiceCircle').classList.add('listening');
+                document.getElementById('status').textContent = '🎤 Listening...';
+            };
+
+            recognition.onend = function() {
+                isListening = false;
+                document.getElementById('voiceCircle').classList.remove('listening');
+                document.getElementById('status').textContent = 'Click the microphone to speak';
+            };
+
+            recognition.onresult = async function(event) {
+                const transcript = event.results[0][0].transcript;
+                addToTranscript('user', transcript);
+                document.getElementById('status').textContent = ' Thinking...';
+                
+                // Get AI response
+                await getAIResponse(transcript);
+            };
+
+            recognition.onerror = function(event) {
+                console.error('Speech recognition error:', event.error);
+                document.getElementById('status').textContent = 'Error: ' + event.error;
+            };
+        } else {
+            document.querySelector('.info').innerHTML = '<strong>Error:</strong> Speech recognition not supported. Use Chrome or Edge browser.';
+        }
+
+        async function toggleListening() {
+            if (!recognition) {
+                alert('Speech recognition not supported in this browser');
+                return;
+            }
+
+            if (isListening) {
+                recognition.stop();
+            } else {
+                recognition.start();
+            }
+        }
+
+        async function getAIResponse(question) {
+            try {
+                // First, search knowledge base
+                const searchResponse = await fetch(`${API_BASE}/knowledge/search/${encodeURIComponent(question)}`);
+                const searchResult = await searchResponse.json();
+
+                let response;
+                
+                if (searchResult.found) {
+                    // AI knows the answer
+                    response = searchResult.entry.answer;
+                    addToTranscript('ai', response);
+                } else {
+                    // Need to escalate
+                    response = "That's a great question. Let me check with my supervisor and get back to you. Can I have your phone number?";
+                    addToTranscript('ai', response);
+                    
+                    // Create help request
+                    await fetch(`${API_BASE}/help-requests`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            question: question,
+                            caller_phone: '+1-555-DEMO',
+                            context: 'Voice demo call',
+                            caller_name: 'Demo User'
+                        })
+                    });
+                }
+
+                // Speak the response
+                speak(response);
+
+            } catch (error) {
+                console.error('Error getting response:', error);
+                const errorMsg = 'Sorry, I had trouble processing that. Please try again.';
+                addToTranscript('ai', errorMsg);
+                speak(errorMsg);
+            }
+        }
+
+        function speak(text) {
+            // Cancel any ongoing speech
+            synthesis.cancel();
+
+            // Check if speech synthesis is available
+            if (!synthesis) {
+                console.error('Speech synthesis not available');
+                document.getElementById('status').textContent = 'Voice output not available in this browser';
+                return;
+            }
+
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.rate = 0.9;
+            utterance.pitch = 1.0;
+            utterance.volume = 1.0;
+
+            utterance.onstart = function() {
+                console.log('Speaking:', text.substring(0, 50));
+                document.getElementById('status').textContent = '🗣️ Speaking...';
+            };
+
+            utterance.onend = function() {
+                console.log('Finished speaking');
+                document.getElementById('status').textContent = 'Click the microphone to speak';
+            };
+
+            utterance.onerror = function(event) {
+                console.error('Speech error:', event);
+                document.getElementById('status').textContent = 'Voice error - check browser console';
+            };
+
+            console.log('Attempting to speak:', text.substring(0, 50));
+            synthesis.speak(utterance);
+            
+            // Fallback: Check if voices are loaded
+            if (synthesis.getVoices().length === 0) {
+                synthesis.addEventListener('voiceschanged', () => {
+                    synthesis.speak(utterance);
+                }, { once: true });
+            }
+        }
+
+        function addToTranscript(role, text) {
+            const transcriptDiv = document.getElementById('transcript');
+            
+            // Clear placeholder text
+            if (transcriptDiv.innerHTML.includes('Your conversation will appear here')) {
+                transcriptDiv.innerHTML = '';
+            }
+
+            const item = document.createElement('div');
+            item.className = 'transcript-item';
+            
+            const speaker = document.createElement('div');
+            speaker.className = role === 'user' ? 'user-message' : 'ai-message';
+            speaker.textContent = role === 'user' ? '👤 You:' : '🤖 AI Receptionist:';
+            
+            const message = document.createElement('div');
+            message.className = 'message-text';
+            message.textContent = text;
+            
+            item.appendChild(speaker);
+            item.appendChild(message);
+            transcriptDiv.appendChild(item);
+            
+            // Scroll to bottom
+            transcriptDiv.scrollTop = transcriptDiv.scrollHeight;
+        }
+
+        function clearTranscript() {
+            document.getElementById('transcript').innerHTML = `
+                <div style="text-align: center; color: #999;">
+                    Your conversation will appear here...
+                </div>
+            `;
+        }
+
+        // Initial greeting
+        setTimeout(() => {
+            const greeting = "Hello! Welcome to Glamour Salon. How may I help you today?";
+            addToTranscript('ai', greeting);
+            speak(greeting);
+        }, 1000);
+    </script>
+</body>
+</html>
+

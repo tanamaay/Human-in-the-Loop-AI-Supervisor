@@ -1,0 +1,30 @@
+# Core dependencies (updated for Python 3.13)
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+sqlalchemy>=2.0.36
+pydantic>=2.10.0
+pydantic-settings>=2.6.0
+python-dotenv>=1.0.0
+
+# LiveKit dependencies
+livekit>=0.11.1
+livekit-agents>=0.8.2
+livekit-plugins-openai>=0.7.0
+livekit-plugins-silero>=0.6.1
+
+# OpenAI
+openai>=1.10.0
+
+# Utilities
+aiofiles>=23.2.1
+httpx>=0.26.0
+python-multipart>=0.0.6
+
+# Database
+alembic>=1.13.1
+psycopg2-binary>=2.9.0  # PostgreSQL driver
+asyncpg>=0.30.0  # Async PostgreSQL support
+
+# Caching (for scaling)
+redis>=5.0.0  # Redis for caching and performance
+
